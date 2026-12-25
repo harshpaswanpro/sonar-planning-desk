@@ -17,6 +17,15 @@ def saved():
     return json.loads((ROOT / "reports/results.json").read_text(encoding="utf-8"))
 
 
+def rounded(value):
+    """Python versions add floats in slightly different ways, so compare to nine decimals."""
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [rounded(v) for v in value]
+    return round(value, 9) if isinstance(value, float) else value
+
+
 def test_quarter_names_handle_year_end_and_52_week_calendars():
     assert desk.next_ends("2026-10-31") == ["Jan 2027", "Apr 2027", "Jul 2027", "Oct 2027"]
     assert desk.next_ends("2026-05-01", 1) == ["Jul 2026"]
@@ -53,7 +62,7 @@ def test_what_if(table):
 
 
 def test_saved_results_match_the_data(table, cfg):
-    assert json.loads(json.dumps(study(table, cfg))) == saved()
+    assert rounded(study(table, cfg)) == rounded(saved())
 
 
 def test_config_uses_what_the_study_found(cfg):
