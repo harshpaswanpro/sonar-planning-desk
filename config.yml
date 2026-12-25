@@ -1,0 +1,14 @@
+# Settings for the planning desk.
+data: data/quarters.csv           # one row per company and quarter, replace with your own
+company: HPE                      # the company the reports are about
+method: last_year_plus_growth     # picked by `sonar study` on the years before the test
+
+range:
+  cover: 0.8                      # the range should hold this share of real results
+  stretch: [1.55, 1.55, 2.2, 2.4] # widening for 1 to 4 quarters ahead, from `sonar study`
+
+cash:
+  look_back: 8                    # compare stock with the leanest of this many quarters
+
+study:
+  test_from: 2023-01-01           # the method is picked before this day and tested after it
