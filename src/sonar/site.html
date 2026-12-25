@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonar Planning Desk</title>
+<meta name="description" content="A 3D dive over real quarterly sales. The seabed is what six companies sold, the sonar is the forecast. Pilot the submarine and try to beat it.">
+<style>
+:root{--ink:#07313f;--soft:#44636c;--card:#f1f9f6;--rule:#c8ded9;--sea:#0b7f8a;--coral:#c9472a;--sun:#ffd23f;--head:Rockwell,"Roboto Slab","Rockwell Nova",Georgia,serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0b4c5a;color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,Roboto,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#c.over{cursor:pointer}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:3px solid #ff8a5c;outline-offset:2px}
+.panel{position:fixed;right:18px;top:18px;width:364px;max-height:calc(100% - 36px);overflow:auto;background:var(--card);border-radius:22px 22px 22px 6px;box-shadow:0 18px 50px #02222c99;padding:20px 22px 18px}
+h1{font:600 14px/1 var(--head);color:var(--sea);margin-bottom:10px}
+h2{font:600 24px/1.18 var(--head);margin-bottom:9px;text-wrap:balance}h3{font:600 16px/1.3 var(--head);margin:14px 0 5px}
+p,li{color:var(--soft)}p{margin-bottom:10px}p b,li b{color:var(--ink)}ul{padding-left:18px}li{margin-bottom:6px}a{color:var(--sea)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.btn{padding:7px 13px;border-radius:99px;font-weight:600;background:#d7eae5}.btn:hover{background:#c4dfd8}.btn[disabled]{opacity:.5;cursor:default}
+.btn.go{background:var(--ink);color:#fff}.btn.go:hover{background:#125064}.btn[aria-pressed=true]{background:var(--sea);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+th,td{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--rule);vertical-align:top}th{font-weight:600;color:var(--soft)}
+td:not(:first-child),th:not(:first-child){text-align:right}td:last-child,th:last-child{padding-right:0}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+label{display:flex;justify-content:space-between;font-weight:600;margin-top:8px}input[type=range]{width:100%;accent-color:var(--coral);height:28px}
+nav{position:fixed;left:18px;top:18px;display:flex;gap:4px;padding:5px;background:#f1f9f6ee;border-radius:99px;box-shadow:0 8px 22px #02222c77}
+nav button{height:38px;padding:0 17px;font:600 15px/1 var(--head);border-radius:99px}nav button:hover{background:#d7eae5}nav button[aria-current=true]{background:var(--sun)}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;background:#f1f9f6ee;color:var(--ink);font:600 12.5px/1.25 "Segoe UI",system-ui,sans-serif;padding:2px 9px;border-radius:99px;white-space:pre;text-align:center;font-variant-numeric:tabular-nums}.tag.w{border-radius:10px;padding:4px 10px}.tag.r{background:var(--coral);color:#fff}.tag.b{background:var(--ink);color:#fff}.tag.y{background:var(--sun)}.tag.o{background:none;color:#fff;text-shadow:0 1px 4px #02222c}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#fail{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:24px;background:var(--card)}
+@media(max-width:820px){.panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:46%;padding:13px 16px 10px}h1{display:none}h2{font-size:19px}nav{left:8px;right:8px;top:8px}nav button{flex:1;padding:0;height:40px;font-size:14px}.tag{font-size:11px;padding:1px 6px}.tag.s{font-size:9px;padding:1px 3px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A 3D sea. The seabed rises and falls with real quarterly sales and a submarine scans ahead. Drag or use the arrow keys to look around, scroll to zoom. The panel does everything the picture does."></canvas>
+<div id="tags" aria-hidden="true"></div>
+<nav aria-label="Places"><button>Dive</button><button>Pilot</button><button>Stock</button><button>Results</button></nav>
+<main class="panel" id="panel"></main>
+<div class="sr" id="say" role="status"></div>
+<div id="fail"><div><h2>This dive needs 3D graphics</h2><p>Your browser has WebGL 2 turned off. The full results are in the README.</p></div></div>
+<script>
+"use strict";
+const D=/*DATA*/null;
+const $=s=>document.querySelector(s),pct=(v,d=0)=>(v*100).toFixed(d)+"%",calm=matchMedia("(prefers-reduced-motion:reduce)").matches,small=()=>innerWidth<=820;
+const lim=(v,a,b)=>Math.min(b,Math.max(a,v)),say=t=>$("#say").textContent=t,bn=v=>"$"+(v/1000).toFixed(v<9950?2:1)+"bn",miss=v=>Math.abs(v)<.005?"spot on":pct(Math.abs(v))+(v<0?" too low":" too high");
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),C=Object.fromEntries(Object.entries({sand:"#e3c48e",yellow:"#ffc928",steel:"#b9cdd2",dark:"#123b48",white:"#f6fbfa",coral:"#ff6b4a",pink:"#ff8fb0",violet:"#8d6be0",aqua:"#5ff0e0",orange:"#ff9d3c",kelp:"#3f8f3f",lime:"#a5cf4a",wood:"#b9854e",glass:"#d8fbff",blue:"#2f7fd6"}).map(([k,v])=>[k,rgb(v)]));
+const cv=$("#c"),gl=cv.getContext("webgl2",{antialias:true,alpha:false});if(!gl){$("#fail").style.display="grid";throw Error("no webgl2")}
+const AT=document.createElement("canvas");AT.width=AT.height=1024;const ax=AT.getContext("2d");let sx=4,sy=4,rowH=0;const HF='Bahnschrift,"DIN Alternate","Arial Narrow",sans-serif';
+function paint(w,h,f){if(sx+w+4>1024){sx=4;sy+=rowH+6;rowH=0}const x=sx,y=sy;ax.save();ax.translate(x,y);ax.beginPath();ax.rect(0,0,w,h);ax.clip();f(ax,w,h);ax.restore();sx+=w+6;rowH=Math.max(rowH,h);return[(x+.5)/1024,(y+h-.5)/1024,(x+w-.5)/1024,(y+.5)/1024]}
+const word=(c,t,x,y,s,k)=>{c.fillStyle=k;c.font=`700 ${s}px ${HF}`;c.textAlign="center";c.textBaseline="middle";c.fillText(t,x,y)};
+/* ---------- WebGL ---------- */
+const HV=`#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 o;layout(location=3)in vec3 X;layout(location=4)in vec3 Y;layout(location=5)in vec3 Z;layout(location=6)in vec4 r;layout(location=7)in vec4 c;uniform mat4 V;`;
+const VS=HV+`uniform mat4 S;out vec3 N,W,L;out vec2 T;out vec4 Q;flat out vec4 K,U;flat out float A;
+void main(){vec3 w=o+X*p.x+Y*p.y+Z*p.z;W=w;L=p;N=n.x*cross(Y,Z)+n.y*cross(Z,X)+n.z*cross(X,Y);if(dot(cross(X,Y),Z)<0.)N=-N;T=mix(r.xy,r.zw,vec2(p.x+.5,p.y));A=r.x<0.?0.:n.z>.5?1.:0.;K=c;U=r;Q=S*vec4(w,1);gl_Position=V*vec4(w,1);}`;
+const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+const WATER=`vec3 sun=normalize(vec3(.35,.86,.42));vec3 water(vec3 d){float u=d.y*.5+.5;vec3 c=mix(vec3(.012,.16,.23),vec3(.10,.50,.58),smoothstep(.25,.62,u));c=mix(c,vec3(.45,.90,.86),smoothstep(.6,1.,u));return c+vec3(.75,.85,.6)*pow(max(dot(d,sun),0.),9.)*.55;}`;
+const FS=`#version 300 es
+precision highp float;precision highp sampler2DShadow;in vec3 N,W,L;in vec2 T;in vec4 Q;flat in vec4 K,U;flat in float A;uniform sampler2D tx;uniform sampler2DShadow sh;uniform vec3 eye;uniform float glass,t;out vec4 o;`+NOISE+WATER+`
+float ca(vec2 p){float a=ns(p+vec2(t*.35,t*.2)),b=ns(p*1.13+vec2(-t*.28,t*.31)+7.);return pow(1.-abs(a-b),14.);}
+void main(){vec3 k=K.rgb,n=normalize(N),v=normalize(eye-W);float gloss=.15,pw=36.,em=K.a;
+if(U.x<-5.5){k*=1.;float g=ns(W.xz*1.1)*.6+ns(W.xz*5.)*.4;float slope=1.-n.y;vec3 lowc=vec3(.30,.36,.46),mid=vec3(.80,.62,.42),hi=vec3(.98,.84,.58);k=mix(lowc,mid,smoothstep(-.5,3.2,W.y+g*1.4));k=mix(k,hi,smoothstep(3.,8.,W.y+g));float band=ns(vec2(W.y*2.6+g*.8,3.));k*=mix(1.,.62+.6*band,smoothstep(.12,.5,slope));k*=(.84+.3*g)*vec3(.80,.90,.96);gloss=.04;}
+else if(U.x<-1.5){float s=max(smoothstep(.40,.44,abs(L.x)),smoothstep(.90,.94,abs(L.y-.5)*2.));float gr=.85+.25*ns(vec2(L.x*6.,L.y*40.+U.y*9.));k*=gr;k=mix(k,k*.55,s);gloss=.1;}
+if(U.z>.5){gloss=.9;pw=60.;}
+vec3 q=Q.xyz/Q.w*.5+.5;float s=0.;for(int i=0;i<9;i++){vec2 d=vec2(float(i%3)-1.,float(i/3)-1.)*.0011;s+=texture(sh,vec3(q.xy+d,q.z-.003));}s/=9.;if(q.x<.01||q.y<.01||q.x>.99||q.y>.99)s=1.;
+float cs=ca(W.xz*.62+W.y*.3)*max(n.y,0.);
+vec3 e=mix(vec3(.24,.29,.36),vec3(.58,.66,.70),n.y*.5+.5)+vec3(1.10,.96,.80)*max(dot(n,sun),0.)*s*(.72+1.5*cs)+vec3(.10,.24,.30)*max(dot(n,normalize(vec3(-.7,.1,.6))),0.);
+vec3 x=k*e;x+=vec3(1.,.97,.85)*pow(max(dot(n,normalize(sun+v)),0.),pw)*s*gloss*.7;float fr=pow(1.-max(dot(n,v),0.),3.);x+=water(reflect(-v,n))*fr*(.12+gloss*.5);
+x=mix(x,k*1.25,em);
+if(glass>.5){float f=pow(1.-abs(dot(n,v)),2.);x=mix(K.rgb,vec3(.9,1.,1.),f*.7);float a=K.a+.45*f;o=vec4(x*a,a);return;}
+float far=length(eye-W);x=mix(x,water(normalize(W-eye)),1.-exp(-pow(max(far-6.,0.)*.0185,1.35)));o=vec4(pow(x/(1.+max(max(x.r,x.g),x.b)*.12),vec3(.9)),1);}`;
+const VSK=`#version 300 es
+uniform vec3 ax,ay,az;uniform vec4 f;out vec3 d;void main(){vec2 p=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3))[gl_VertexID];d=ax*(p.x+f.z)*f.x+ay*(p.y+f.w)*f.y-az;gl_Position=vec4(p,.9999,1);}`,FSK=`#version 300 es
+precision highp float;in vec3 d;uniform float t;out vec4 o;`+NOISE+WATER+`void main(){vec3 r=normalize(d);vec3 c=water(r);vec3 s=normalize(cross(sun,vec3(0,0,1))),u=cross(s,sun);float a=atan(dot(r,u),dot(r,s));float ray=ns(vec2(a*9.,t*.18))*ns(vec2(a*23.+4.,t*.27));c+=vec3(.55,.85,.72)*ray*smoothstep(-.35,.9,dot(r,sun))*.55;o=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(.9)),1);}`;
+const VS2=HV+`void main(){gl_Position=V*vec4(o+X*p.x+Y*p.y+Z*p.z,1);}`,FS2=`#version 300 es
+precision mediump float;void main(){}`;
+/* light: flat squares added on top */
+const VS3=`#version 300 es
+layout(location=0)in vec4 p;layout(location=1)in vec4 c;uniform mat4 V;uniform vec3 fx,fy;out vec2 q;flat out vec4 K;
+void main(){vec2 a=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1))[gl_VertexID];q=a;K=c;gl_Position=V*vec4(p.xyz+(fx*a.x+fy*a.y)*p.w,1);}`;
+const FS3=`#version 300 es
+precision highp float;in vec2 q;flat in vec4 K;out vec4 o;void main(){float r=length(q);if(r>1.)discard;float g=pow(1.-r,2.2)*K.a+smoothstep(.16,.0,r)*max(K.a-1.,0.);o=vec4(K.rgb*g,0.);}`;
+function prog(a,b){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,a],[gl.FRAGMENT_SHADER,b]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const c={};return{p,u:n=>c[n]??(c[n]=gl.getUniformLocation(p,n))}}
+const atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,AT);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);{const e=gl.getExtension("EXT_texture_filter_anisotropic");if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,8)}
+const SM=2048,smT=gl.createTexture(),smF=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,smT);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SM,SM);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);gl.bindFramebuffer(gl.FRAMEBUFFER,smF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,smT,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+/* shapes: all one unit wide and tall, standing on y=0 */
+function shapeBox(){const v=[];for(const[a,s]of[[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]){const b=(a+1)%3,c=(a+2)%3,q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const p=[0,0,0],n=[0,0,0];p[a]=s/2;p[b]=i/2;p[c]=j/2;n[a]=s;p[1]+=.5;return[...p,...n]});for(const i of[0,1,2,0,2,3])v.push(...q[i])}return v}
+function shapeRound(m,top,smooth){const v=[];for(let i=0;i<m;i++){const a=[i,i+1].map(k=>k/m*Math.PI*2),e=a.map(t=>[Math.cos(t)*.5,Math.sin(t)*.5]),q=a.map(t=>top?[Math.cos(t),0,Math.sin(t)]:[Math.cos(t)*.9,.45,Math.sin(t)*.9]);const b0=[e[0][0],0,e[0][1],...q[0]],b1=[e[1][0],0,e[1][1],...q[1]];
+ if(top){const t0=[e[0][0],1,e[0][1],...q[0]],t1=[e[1][0],1,e[1][1],...q[1]];v.push(...b0,...t1,...b1,...b0,...t0,...t1,0,1,0,0,1,0,e[1][0],1,e[1][1],0,1,0,e[0][0],1,e[0][1],0,1,0)}else v.push(...b0,0,1,0,...q[0],...b1);v.push(0,0,0,0,-1,0,e[0][0],0,e[0][1],0,-1,0,e[1][0],0,e[1][1],0,-1,0)}return v}
+function shapeBall(m=14,n=9){const v=[],p=(i,j)=>{const a=i/m*Math.PI*2,b=j/n*Math.PI,x=Math.cos(a)*Math.sin(b),y=-Math.cos(b),z=Math.sin(a)*Math.sin(b);return[x/2,y/2+.5,z/2,x,y,z]};for(let j=0;j<n;j++)for(let i=0;i<m;i++)v.push(...p(i,j),...p(i+1,j+1),...p(i+1,j),...p(i,j),...p(i,j+1),...p(i+1,j+1));return v}
+function batch(shape,max){const b={max,d:new Float32Array(max*20),k:0,n:shape.length/6,vao:gl.createVertexArray(),i:gl.createBuffer()};gl.bindVertexArray(b.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shape),gl.STATIC_DRAW);for(const l of[0,1]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,24,l*12)}
+ gl.bindBuffer(gl.ARRAY_BUFFER,b.i);gl.bufferData(gl.ARRAY_BUFFER,b.d.byteLength,gl.DYNAMIC_DRAW);let o=0;[3,3,3,3,4,4].forEach((n,j)=>{gl.enableVertexAttribArray(2+j);gl.vertexAttribPointer(2+j,n,gl.FLOAT,false,80,o);gl.vertexAttribDivisor(2+j,1);o+=n*4});gl.bindVertexArray(null);return b}
+const BOX=batch(shapeBox(),1200),CYL=batch(shapeRound(16,1),2600),BALL=batch(shapeBall(14,9),900),ALL=[BOX,CYL,BALL];
+const NO=[-1,0,0,0];
+function put(b,o,X,Y,Z,col,uv=NO,e=0){if(b.k>=b.max)return;const d=b.d,i=b.k++*20;d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];d[i+3]=X[0];d[i+4]=X[1];d[i+5]=X[2];d[i+6]=Y[0];d[i+7]=Y[1];d[i+8]=Y[2];d[i+9]=Z[0];d[i+10]=Z[1];d[i+11]=Z[2];for(let k=0;k<4;k++)d[i+12+k]=uv[k];d[i+16]=col[0];d[i+17]=col[1];d[i+18]=col[2];d[i+19]=e}
+const it=(b,x,y,z,w,h,d,col,uv,e)=>put(b,[x,y,z],[w,0,0],[0,h,0],[0,0,d],col,uv,e);
+function beam(a,b,t,col,uv,m=BOX){const y=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...y)||1,u=y.map(v=>v/l);let x=Math.abs(u[1])>.9?[1,0,0]:[0,1,0];const z=[u[1]*x[2]-u[2]*x[1],u[2]*x[0]-u[0]*x[2],u[0]*x[1]-u[1]*x[0]],q=Math.hypot(...z),Z=z.map(v=>v/q*t);x=[u[1]*Z[2]-u[2]*Z[1],u[2]*Z[0]-u[0]*Z[2],u[0]*Z[1]-u[1]*Z[0]];put(m,a,x,y,Z,col,uv)}
+function mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)o[j*4+i]+=a[k*4+i]*b[j*4+k];return o}
+let AX=[[1,0,0],[0,1,0],[0,0,1]];function look(e,t){let z=e.map((v,i)=>v-t[i]),l=Math.hypot(...z);z=z.map(v=>v/l);let x=[z[2],0,-z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],d=q=>-(q[0]*e[0]+q[1]*e[1]+q[2]*e[2]);AX=[x,y,z];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])}
+const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
+function proj(p){const m=VP,w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return w<=.5?null:[((m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w*.5+.5)*innerWidth,(.5-(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w*.5)*innerHeight]}
+const near=(a,b,k,dt)=>calm?b:a+(b-a)*(1-Math.exp(-dt*k));
+const G=prog(VS,FS),GS=prog(VS2,FS2),GB=prog(VS3,FS3);
+const GLOW={max:700,d:new Float32Array(5600),k:0,vao:gl.createVertexArray(),i:gl.createBuffer()};gl.bindVertexArray(GLOW.vao);gl.bindBuffer(gl.ARRAY_BUFFER,GLOW.i);gl.bufferData(gl.ARRAY_BUFFER,GLOW.d.byteLength,gl.DYNAMIC_DRAW);[0,16].forEach((o,l)=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,32,o);gl.vertexAttribDivisor(l,1)});gl.bindVertexArray(null);
+const glow=(x,y,z,r,c,a)=>{if(GLOW.k<GLOW.max)GLOW.d.set([x,y,z,r,c[0],c[1],c[2],a],GLOW.k++*8)};
+const GK=prog(VSK,FSK);
+/* ---------- the forecast: the same sums as methods.py and study.py ---------- */
+const FEW=8;
+function ahead(y,h){return y[y.length-4+(h-1)%4]*(y[y.length-1]/y[y.length-5])}
+const quant=(v,q)=>{const s=[...v].sort((a,b)=>a-b),p=q*(s.length-1),i=Math.floor(p);return s[i]+(s[Math.min(i+1,s.length-1)]-s[i])*(p-i)};
+function range(y,h){const r=[];for(let k=FEW;k<=y.length-h;k++)r.push(y[k+h-1]/ahead(y.slice(0,k),h));if(r.length<8)return null;const p=ahead(y,h),c=D.cover,s=D.stretch[h-1];return[p*quant(r,(1-c)/2)**s,p*quant(r,(1+c)/2)**s]}
+const scan=y=>[1,2,3,4].map(h=>({p:ahead(y,h),r:range(y,h)}));
+const MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+function named(full,add=0){let d=new Date(full+"T12:00Z");if(d.getUTCDate()<=7)d=new Date(+d-7*864e5);const m=d.getUTCMonth()+3*add;return MON[m%12]+" "+(d.getUTCFullYear()+Math.floor(m/12))}
+const CO=D.companies,R=D.result;CO.forEach(c=>{c.big=Math.max(...c.sales);c.days=c.stock.map((s,i)=>s==null?null:s/c.sales[i]*91);c.lean=Math.min(...c.days.slice(-D.look).filter(v=>v!=null));c.now=c.days.at(-1)});
+/* ---------- state ---------- */
+const DX=2.3,TALL=7.2,STOCKX=400,RESX=700;let at=0,time=0,last=0,co=Math.max(0,CO.findIndex(c=>c.id===D.start)),seen=0,edge=0,note=null,auto=false,wait=0,sy2=4;
+let game={i:0,guess:0,said:false,mine:[],theirs:[]},pile=co,aimDays=0,view="refresh",fill=[],burst=0;
+let cam={x:0,y:4,z:0,yaw:.35,pit:.2,r:21},goal={},sc=1,times=[],VP=null,eye=[0,0,0];
+const VIEW=[{yaw:.42,pit:.17,r:24},{yaw:.42,pit:.20,r:19},{yaw:-.12,pit:.12,r:24},{yaw:.1,pit:.08,r:21}];
+const cur=()=>CO[co],known=()=>cur().sales.slice(0,seen),ht=v=>v/cur().big*TALL,X=i=>i*DX;let beams=[];
+function rescan(){beams=scan(known())}
+function setCompany(i){co=i;note=null;auto=false;seen=at===1?cur().sales.length-8:cur().sales.length;edge=seen;if(at===1)newGame();rescan();aim();Object.assign(cam,{x:goal.x,y:goal.y});dirty=true}
+function newGame(){game={i:0,guess:0,said:false,mine:[],theirs:[]};seen=edge=cur().sales.length-8;game.guess=cur().sales[seen-1];rescan();dirty=true}
+function aim(){Object.assign(goal,VIEW[at]);if(at<2){goal.x=X(seen-1)+(small()?2.4:at?3.4:4);goal.y=lim(ht(cur().sales[seen-1])*.62+(at?1.6:2.4),2.6,7.6);goal.z=0}else if(at===2){goal.x=STOCKX;goal.y=3.6;goal.z=0;if(small())goal.x=STOCKX+PX(pile)}else{goal.x=RESX;goal.y=3.7;goal.z=0}}
+function setRoom(i){const was=at;at=i;auto=false;note=null;if(i===1)newGame();else if(i===0){seen=edge=cur().sales.length;rescan();dirty=true}else if(i===3)fill=[];aim();if(was!==i||calm){Object.assign(cam,{x:goal.x,y:goal.y,z:goal.z,yaw:goal.yaw,pit:goal.pit,r:goal.r*(calm?1:1.25)});burst=calm?0:1}document.querySelectorAll("nav button").forEach((b,k)=>b.setAttribute("aria-current",k===i));panel();$("#panel").scrollTop=0}
+function forward(){const c=cur();if(seen>=c.sales.length)return false;const p=beams[0],real=c.sales[seen];note={q:named(c.full[seen]),p:p.p,r:p.r,real,m:p.p/real-1};seen++;rescan();aim();say(`${note.q}: sales ${bn(real)}, forecast ${miss(note.m)}`);return true}
+function guess(){const c=cur(),real=c.sales[seen];note={q:named(c.full[seen]),p:beams[0].p,real,m:game.guess/real-1,s:beams[0].p/real-1};game.mine.push(Math.abs(note.m));game.theirs.push(Math.abs(note.s));game.said=true;seen++;aim();say(`${note.q}: sales ${bn(real)}. You were ${miss(note.m)}, the sonar was ${miss(note.s)}`)}
+/* ---------- the logbook ---------- */
+const chips=(list,on,k)=>`<div class="row">${list.map(([v,t])=>`<button class="btn" data-${k}="${v}" aria-pressed="${v===on}">${t}</button>`).join("")}</div>`,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const VIEWS={refresh:"Refresh",range:"Safe range",method:"Methods"};
+const LABEL={last_quarter:"Same as last quarter",same_quarter_last_year:"Same quarter last year",last_year_plus_growth:"Last year plus full growth",last_year_plus_half_growth:"Last year plus half growth",straight_line:"Straight line, 8 quarters",run_rate_plus_growth:"Run rate plus growth"};
+function groups(){if(view==="refresh")return CO.map(c=>[c.name,[R.refresh[c.id][1],R.refresh[c.id][0]],.8]);if(view==="range")return[1,2,3,4].map(h=>[h===1?"1 quarter":h+" quarters",[R.ranges[h].plain[0],R.ranges[h].stretched[0]],1]);return Object.keys(LABEL).map(m=>[LABEL[m].replace(", 8 quarters","").replace("quarter last","quarter\nlast").replace("as last","as\nlast").replace("plus","\nplus"),[R.after[m][0],R.after[m][3]],.2])}
+function panel(){const c=cur(),end=seen>=c.sales.length;let h="<h1>Sonar Planning Desk</h1>";
+ if(at===0){h+=`<h2>${end?`Where will ${c.name}'s sales go next?`:`${c.name}, standing at ${named(c.full[seen-1])}`}</h2>${chips(CO.map((x,i)=>[i,x.name]),co,"c")}<p>The seabed is what ${c.name} really sold each quarter. The rings ahead are the forecast, and the glowing columns show its range.</p>
+  <label for="q">Stand at <span id="qv">${named(c.full[seen-1])}</span></label><input type="range" id="q" min="9" max="${c.sales.length}" value="${seen}"><div class="row"><button class="btn go" data-a="next" ${end?"disabled":""}>Move one quarter</button><button class="btn" data-a="auto" ${end?"disabled":""}>${auto?"Stop":"Sail to today"}</button>${end?`<button class="btn" data-a="back">Go back 3 years</button>`:""}</div><div id="info">${info()}</div>
+  <p>A forecast like this is only as good as its assumption: that the latest yearly growth goes on.</p>`}
+ if(at===1){const done=game.i>=8;h+=done?`<h2>You missed by ${pct(avg(game.mine))} on average</h2><p>The sonar missed by <b>${pct(avg(game.theirs))}</b> on the same eight quarters. ${avg(game.mine)<avg(game.theirs)?"You beat it.":"It wins this dive."} Did you know how the story ended? In real planning you do not.</p><table><tr><th>Quarter</th><th>You</th><th>Sonar</th></tr>${game.mine.map((v,i)=>`<tr><td>${named(c.full[c.sales.length-8+i])}</td><td>${pct(v)}</td><td>${pct(game.theirs[i])}</td></tr>`).join("")}</table><div class="row"><button class="btn go" data-a="redo">Dive again</button><button class="btn" data-a="res">See all six companies</button></div>`
+  :`<h2>${game.said?`${note.q}: ${bn(note.real)}`:`What will ${c.name} sell in ${named(c.full[seen])}?`}</h2>${chips(CO.map((x,i)=>[i,x.name]),co,"c")}${game.said?`<table><tr><td><span class="sw" style="background:var(--coral)"></span>You</td><td>${bn(game.guess)}</td><td>${miss(note.m)}</td></tr><tr><td><span class="sw" style="background:var(--sun)"></span>Sonar</td><td>${bn(note.p)}</td><td>${miss(note.s)}</td></tr></table><div class="row"><button class="btn go" data-a="on">${game.i===7?"See your score":"Next quarter"}</button></div>`
+   :`<p>Last quarter it sold <b>${bn(c.sales[seen-1])}</b>, and in the same quarter a year before <b>${bn(c.sales[seen-4])}</b>. Set your depth, then dive.</p><label for="g">Your forecast <span id="gv">${bn(game.guess)}</span></label><input type="range" id="g" min="${c.sales[seen-1]*.5}" max="${c.sales[seen-1]*2.6}" step="${c.sales[seen-1]/200}" value="${game.guess}"><div class="row"><button class="btn go" data-a="guess">Dive</button></div>`}<p>Quarter ${Math.min(game.i+1,8)} of 8. The sonar only uses quarters you have already passed.</p>`}
+ if(at===2){const o=CO[pile],free=(o.now-aimDays)/91*o.sales.at(-1);h+=`<h2>${o.name} holds ${o.now.toFixed(0)} days of sales in stock</h2>${chips(CO.map((x,i)=>[i,x.name]),pile,"s")}<p>One crate is two days of sales. Coral crates sit above the leanest level of the last two years, <b>${o.lean.toFixed(0)} days</b>.</p><label for="d">Days to aim for <span id="dv">${aimDays.toFixed(0)}</span></label><input type="range" id="d" min="0" max="${Math.ceil(o.now)}" step="1" value="${aimDays}"><p id="free">${freed(o,free)}</p>
+  <table><tr><th>Company</th><th>Stock</th><th>Days</th><th>Leanest</th></tr>${CO.map(x=>`<tr><td>${x.name}</td><td>${bn(x.stock.at(-1))}</td><td>${x.now.toFixed(0)}</td><td>${x.lean.toFixed(0)}</td></tr>`).join("")}</table><p>High stock can be a choice, for example parts held for big orders or against shortages. Ask before cutting.</p>`}
+ if(at===3){const z=R.refresh_typical,g=R.ranges[1];h+=chips(Object.entries(VIEWS),view,"v");
+  if(view==="refresh")h+=`<h2>Refresh the plan, halve the miss</h2><p>A typical plan made a year ahead missed by <b>${pct(z[0])}</b>. Refreshed one quarter ahead, it missed by <b>${pct(z[1])}</b>. Same method, same quarters.</p><p><span class="sw" style="background:#5ff0e0"></span>Refreshed <span class="sw" style="background:#ff6b4a;margin-left:12px"></span>A year old</p><table><tr><th>Company</th><th>Refreshed</th><th>A year old</th></tr>${CO.map(x=>`<tr><td>${x.name}</td><td>${pct(R.refresh[x.id][1])}</td><td>${pct(R.refresh[x.id][0])}</td></tr>`).join("")}</table>`;
+  if(view==="range")h+=`<h2>An "80% safe" range held ${pct(g.plain[0])}</h2><p>I built each range from past misses so it should hold 80% of results. It did not. Widening it, tuned only on years before 2023, brought next-quarter ranges to <b>${pct(g.stretched[0])}</b>.</p><p><span class="sw" style="background:#5ff0e0"></span>As built <span class="sw" style="background:#ff6b4a;margin-left:12px"></span>Widened</p><table><tr><th>Quarters ahead</th><th>As built</th><th>Widened</th><th>Checked</th></tr>${[1,2,3,4].map(k=>`<tr><td>${k}</td><td>${pct(R.ranges[k].plain[0])}</td><td>${pct(R.ranges[k].stretched[0])}</td><td>${R.ranges[k].plain[1]}</td></tr>`).join("")}</table><p>A year out, the widened range is so wide that it says little.</p>`;
+  if(view==="method")h+=`<h2>No simple method wins everywhere</h2><p>I picked "last year plus full growth" on the years before 2023. After that it had the lowest typical miss for the next quarter, but it beat "same as last quarter" at only <b>${R.beats_last_quarter[0]} of 6</b> companies.</p><p><span class="sw" style="background:#5ff0e0"></span>1 quarter ahead <span class="sw" style="background:#ff6b4a;margin-left:12px"></span>4 ahead</p><table><tr><th>Method</th><th>1 ahead</th><th>4 ahead</th></tr>${Object.keys(LABEL).map(m=>`<tr><td>${m===R.method?`<b>${LABEL[m]}</b>`:LABEL[m]}</td><td>${pct(R.after[m][0],1)}</td><td>${pct(R.after[m][3],1)}</td></tr>`).join("")}</table>`;
+  h+=`<h3>Keep in mind</h3><ul><li>The test covers ${R.tested} quarters since 2023, a boom in AI servers. Calmer years may differ.</li><li>Every method here looks only at past sales. It cannot see orders, prices or a merger.</li><li>"Typical" is the middle company of six.</li></ul><h3>Data</h3><p>${R.quarters} quarters from company filings at the <a href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces">US SEC</a>. <a href="https://github.com/harshpaswanpro/sonar-planning-desk">Code and method</a></p>`}
+ $("#panel").innerHTML=h;const q=$("#q");if(q)q.oninput=()=>{seen=+q.value;edge=seen;note=null;auto=false;rescan();aim();dirty=true;$("#qv").textContent=named(c.full[seen-1]);$("#info").innerHTML=info();const e=seen>=c.sales.length;$("[data-a=next]").disabled=$("[data-a=auto]").disabled=e};q&&(q.onchange=panel);
+ const g=$("#g");if(g)g.oninput=()=>{game.guess=+g.value;$("#gv").textContent=bn(game.guess)};const d=$("#d");if(d)d.oninput=()=>{aimDays=+d.value;$("#dv").textContent=aimDays;const o=CO[pile];$("#free").innerHTML=freed(o,(o.now-aimDays)/91*o.sales.at(-1))}}
+const freed=(o,f)=>f>1?`Holding ${aimDays.toFixed(0)} days instead of ${o.now.toFixed(0)} would free about <b>${bn(f)}</b> of cash.`:"That is today's level, so nothing is freed.";
+function info(){const c=cur(),b=beams;return(note?`<p><b>${note.q}: ${bn(note.real)}.</b> The forecast said ${bn(note.p)}, ${miss(note.m)}${note.r?note.real>=note.r[0]&&note.real<=note.r[1]?", and the range held.":", and the range did not hold.":"."}</p>`:"")+`<table><tr><th>Quarter</th><th>Forecast</th><th>Range</th></tr>${b.map((x,i)=>`<tr><td>${named(c.full[seen-1],i+1)}</td><td>${bn(x.p)}</td><td>${x.r?`${bn(x.r[0])} to ${bn(x.r[1])}`:"too little history"}</td></tr>`).join("")}</table>`}
+$("#panel").onclick=e=>{const b=e.target.closest("button");if(!b)return;const{a,c,s,v}=b.dataset,again=q=>$(q)?.focus({preventScroll:true});
+ if(c!=null){setCompany(+c);panel();again(`[data-c="${c}"]`)}if(s!=null){choosePile(+s);again(`[data-s="${s}"]`)}if(v){view=v;fill=[];panel();again(`[data-v="${v}"]`)}
+ if(a==="next"){auto=false;forward();panel();again("[data-a=next]")}if(a==="auto"){auto=!auto;wait=.2;panel();again("[data-a=auto]")}if(a==="back"){seen=edge=Math.max(9,cur().sales.length-12);note=null;rescan();aim();dirty=true;panel();again("[data-a=next]")}
+ if(a==="guess"){guess();panel();again("[data-a=on]")}if(a==="on"){game.i++;game.said=false;note=null;if(game.i<8){rescan();game.guess=cur().sales[seen-1];aim()}panel();again("#g")}if(a==="redo"){newGame();aim();panel()}if(a==="res")setRoom(3)};
+function choosePile(i){pile=i;aimDays=Math.round(CO[i].lean);aim();panel()}
+document.querySelectorAll("nav button").forEach((b,i)=>b.onclick=()=>setRoom(i));
+/* ---------- looking around ---------- */
+const ptr=new Map;let pinch=0,moved=0;function orbit(dx,dy){goal.yaw=lim(goal.yaw-dx,-1.3,1.3);goal.pit=lim(goal.pit+dy,-.05,1.2)}
+function under(x,y){if(at!==2)return-1;let b=-1,m=small()?40:80;CO.forEach((_,i)=>{const q=proj([STOCKX+PX(i),2.4,0]);if(q){const d=Math.hypot(q[0]-x,(q[1]-y)*.5);if(d<m){m=d;b=i}}});return b}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;moved=0};
+cv.onpointermove=e=>{const p=ptr.get(e.pointerId);if(!p){cv.classList.toggle("over",under(e.clientX,e.clientY)>=0);return}const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)goal.r=lim(goal.r*pinch/d,9,44);pinch=d;moved=99}else if(moved>6)orbit(dx*.004,dy*.003)};
+cv.onpointerup=e=>{ptr.delete(e.pointerId);if(moved<=6){const i=under(e.clientX,e.clientY);if(i>=0)choosePile(i)}};cv.onpointercancel=e=>ptr.delete(e.pointerId);
+cv.addEventListener("wheel",e=>{e.preventDefault();goal.r=lim(goal.r*Math.exp(e.deltaY*.001),9,44)},{passive:false});
+addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.ctrlKey||e.metaKey||e.altKey)return;if("1234".includes(e.key))setRoom(+e.key-1);if(e.target===cv){const k={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.07],ArrowDown:[0,-.07]}[e.key];if(k){orbit(...k);e.preventDefault()}if(e.key==="+"||e.key==="=")goal.r=lim(goal.r*.9,9,44);if(e.key==="-")goal.r=lim(goal.r*1.1,9,44)}});
+addEventListener("resize",()=>{const g={...goal};aim();goal.r=g.r;goal.yaw=g.yaw;goal.pit=g.pit});
+/* ---------- the seabed ---------- */
+const rnd=s=>{const v=Math.sin(s*127.1+3.7)*43758.5453;return v-Math.floor(v)},WOOD=[-2,0,0,0],SHINE=[-1,0,1,0],SAND=[-6,0,0,0];
+const h2=(i,j)=>{const v=Math.sin(i*127.1+j*311.7)*43758.5453;return v-Math.floor(v)},wob=(x,z)=>{const i=Math.floor(x),j=Math.floor(z);let f=x-i,g=z-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return(h2(i,j)*(1-f)+h2(i+1,j)*f)*(1-g)+(h2(i,j+1)*(1-f)+h2(i+1,j+1)*f)*g};
+function crest(x){const y=cur().sales,q=x/DX,n=edge-1;if(q>n)return(q>n+1.1?0:ht(val(n))*(1+Math.cos((q-n)/1.1*Math.PI))/2);if(q<0)return ht(y[0])*Math.max(0,1+q/3);return ht(val(q))}
+function val(q){const y=cur().sales,i=lim(Math.floor(q),0,y.length-1),f=lim(q-i,0,1),a=y[i],b=y[Math.min(i+1,y.length-1)],s=(1-Math.cos(f*Math.PI))/2;return a+(b-a)*s}
+function ground(x,z){if(at<2){const p=crest(x),w=2.2+p*.32,k=Math.min(1,Math.abs(z)/2.4);return p*Math.exp(-((z/w)**2))+(wob(x*.32+9,z*.32)*2.3+wob(x*.9,z*.9)*.7-1.1)*k}
+ const d=Math.max(0,(Math.abs(z+1)-4.5))/5,s=Math.min(1,d);return(wob(x*.28,z*.28+4)*2.6+wob(x*.9,z*.9)*.6-.6)*s*1+(z<-8?(-z-8)*.34*wob(x*.2,1.5)*1.6:0)-(z>4?(z-4)*.32:0)}
+const NX=150,NZ=46,TER={v:new Float32Array((NX+1)*(NZ+1)*6),vao:gl.createVertexArray(),b:gl.createBuffer(),x0:0};let dirty=true;
+{const ix=new Uint32Array(NX*NZ*6);let k=0;for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;ix.set([a,c,b,b,c,d],k);k+=6}gl.bindVertexArray(TER.vao);gl.bindBuffer(gl.ARRAY_BUFFER,TER.b);gl.bufferData(gl.ARRAY_BUFFER,TER.v.byteLength,gl.DYNAMIC_DRAW);for(const l of[0,1]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,24,l*12)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);gl.bindVertexArray(null)}
+const SPAN=96,ZN=z=>{const u=z/NZ*2-1;return Math.sign(u)*Math.abs(u)**1.5*34-6};
+function terrain(){const x0=Math.round((cam.x-SPAN/2)/DX)*DX;if(!dirty&&x0===TER.x0)return;TER.x0=x0;dirty=false;const v=TER.v,W=NX+1,sx=SPAN/NX;for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){const o=(j*W+i)*6,x=x0+i*sx,z=ZN(j);v[o]=x;v[o+1]=ground(x,z);v[o+2]=z}
+ for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){const o=(j*W+i)*6,l=(j*W+Math.max(i-1,0))*6,r=(j*W+Math.min(i+1,NX))*6,u=(Math.max(j-1,0)*W+i)*6,d=(Math.min(j+1,NZ)*W+i)*6,nx=-(v[r+1]-v[l+1])/(v[r]-v[l]),nz=-(v[d+1]-v[u+1])/(v[d+2]-v[u+2]),q=Math.hypot(nx,1,nz);v[o+3]=nx/q;v[o+4]=1/q;v[o+5]=nz/q}
+ gl.bindBuffer(gl.ARRAY_BUFFER,TER.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,v)}
+function drawTerrain(){gl.bindVertexArray(TER.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,0,0);gl.vertexAttrib3f(4,0,1,0);gl.vertexAttrib3f(5,0,0,1);gl.vertexAttrib4f(6,...SAND);gl.vertexAttrib4f(7,...C.sand,0);gl.drawElements(gl.TRIANGLES,NX*NZ*6,gl.UNSIGNED_INT,0)}
+/* ---------- life ---------- */
+let glassy=[];
+const CORAL=[C.coral,C.pink,C.violet,C.orange,C.yellow];
+function life(){const x0=Math.floor((cam.x-30)/1.6);for(let i=x0;i<x0+38;i++){const r=k=>rnd(i*7.3+k*1.7),x=i*1.6+r(1),side=at>1||r(2)>.42?-1:1,z=side<0?-5.4-r(3)*11:6.4+r(3)*2.6,y=ground(x,z)-.1;if(r(4)>.58&&side<0)kelp(x,y,z,3+r(5)*4.5,i);else if(r(4)>.12)coral(x,y,z,.55+r(6)*.75,CORAL[Math.floor(r(7)*5)],i);else it(BALL,x,y-.4,z,1.4+r(5)*1.8,1.1+r(6),1.5+r(8),rgb("#5d7480"))}
+ for(let s=0;s<3;s++){const cx=cam.x+Math.sin(time*.07+s*2.1)*15,cy=6.4+s*1.5,cz=-7-s*3,col=[C.orange,C.yellow,C.pink][s];for(let i=0;i<13;i++){const a=time*.42*(s%2?-1:1)+i*.23+s*2,r=4.4+rnd(i+s*20)*1.7,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r*.6,y=cy+Math.sin(time*.8+i*1.3)*.35+rnd(i*3+s)*1.6,d=s%2?1:-1,ux=-Math.sin(a)*-d,uz=Math.cos(a)*.6*-d,l=Math.hypot(ux,uz),fx=ux/l,fz=uz/l;fish(x,y,z,fx,fz,.62,col,i)}}
+ for(let i=0;i<46;i++){const u=(time*(.35+rnd(i)*.4)+rnd(i*5)*14)%14,x=cam.x+(rnd(i*3)-.5)*34;glow(x+Math.sin(time+i)*.2,u,-9+rnd(i*9)*15,.07+rnd(i*2)*.07,C.glass,1.3)}}
+function kelp(x,y,z,h,i){let a=[x,y,z];const n=7;for(let k=1;k<=n;k++){const u=k/n,s=Math.sin(time*.9+i+u*2.4)*u*u*.95,b=[x+s,y+u*h,z+Math.cos(time*.6+i)*u*u*.4];beam(a,b,.13,C.kelp,NO,CYL);const m=k%2?1:-1;put(BALL,[b[0]+m*.34,b[1]-.12,b[2]],[.72,.2*m,0],[0,.13,0],[0,0,.26],k>4?C.lime:C.kelp);a=b}}
+function coral(x,y,z,s,c,i){for(let k=0;k<6;k++){const a=k*1.05+i,l=s*(.9+rnd(i*3+k)*.9),b=[x+Math.cos(a)*l*.55,y+l*1.15,z+Math.sin(a)*l*.55];beam([x,y,z],b,.17*s+.05,c,NO,CYL);it(BALL,b[0],b[1]-.12*s,b[2],.34*s,.34*s,.34*s,c,NO,.25)}}
+function fish(x,y,z,fx,fz,s,c,i){const w=Math.sin(time*9+i)*.35,sx=-fz,sz=fx;put(BALL,[x,y-.2*s,z],[fx*s,0,fz*s],[0,.42*s,0],[sx*.2*s,0,sz*.2*s],c);const tx=fx+sx*w,tz=fz+sz*w;put(BOX,[x-fx*s*.62,y-.17*s,z-fz*s*.62],[tx*.3*s,0,tz*.3*s],[0,.36*s,0],[sx*.04,0,sz*.04],C.white)}
+/* ---------- the submarine ---------- */
+function sub(x,y,z,tilt){const f=[Math.cos(tilt),Math.sin(tilt),0],u=[-Math.sin(tilt),Math.cos(tilt),0],P=(a,b,c)=>[x+f[0]*a+u[0]*b,y+f[1]*a+u[1]*b,z+c],m=(v,s)=>v.map(q=>q*s);
+ put(BALL,P(0,-.8,0),m(f,3.7),m(u,1.6),[0,0,1.6],C.yellow,SHINE);put(CYL,P(-.1,.55,0),m(f,1.25),m(u,.75),[0,0,.8],C.yellow,SHINE);put(CYL,P(-.1,1.28,0),m(f,1.35),m(u,.1),[0,0,.9],C.dark,SHINE);beam(P(.15,1.3,0),P(.15,1.95,0),.1,C.steel,SHINE,CYL);beam(P(.15,1.95,0),P(.48,1.95,0),.14,C.dark,SHINE);
+ put(BALL,P(1.28,-.56,0),m(f,1.25),m(u,1.12),[0,0,1.14],C.glass,SHINE,.35);for(const s of[-1,1])for(let i=0;i<3;i++){put(CYL,P(-.75+i*.62,.02,s*.7),m(f,.4),[0,0,s*.14],m(u,.4),C.dark,SHINE);put(CYL,P(-.75+i*.62,.02,s*.75),m(f,.28),[0,0,s*.12],m(u,.28),C.glass,NO,.8)}
+ for(const s of[-1,1]){put(BOX,P(-1.55,-.1,s*.62),m(f,.7),m(u,.1),[0,0,.8],C.coral,SHINE);put(BOX,P(-1.5,s>0?.35:-1.05,0),m(f,.65),m(u,.7),[0,0,.1],C.coral,SHINE)}
+ const a=calm?.4:time*9;for(let i=0;i<3;i++){const q=a+i*2.094,c=Math.cos(q),s=Math.sin(q);put(BOX,P(-1.98,c*.32,s*.32).map((v,k)=>v-(k<2?u[k]*.0:0)),m(f,.08),[u[0]*c*.55,u[1]*c*.55,s*.55],[-u[0]*s*.2,-u[1]*s*.2,c*.2],C.steel,SHINE)}
+ if(!calm)for(let i=0;i<9;i++){const q=(time*1.1+i/9)%1,b=P(-2.1-q*3.2,q*1.3+Math.sin(i*7+time)*.1,Math.cos(i*5)*.3);glow(...b,.09+q*.09,C.glass,1.6*(1-q))}
+ glow(...P(2,.02,0),1.1,C.sun||C.yellow,.7);return P}
+function ring(x,y,r,c,t=.12){for(let i=0;i<18;i++){const a=i/18*6.2832,b=(i+1.08)/18*6.2832;beam([x,y+Math.cos(a)*r,Math.sin(a)*r],[x,y+Math.cos(b)*r,Math.sin(b)*r],t,c,SHINE,CYL)}}
+const topOf=v=>Math.min(ht(v),14);
+function sea(){const c=cur(),n=c.sales.length,x=X(Math.min(edge,seen)-1),base=ht(val(edge-1)),pilot=at===1&&!game.said&&game.i<8,want=(pilot?ht(game.guess):base)+1.75;sy2=near(sy2,want,3,DT);const tilt=calm?0:lim((want-sy2)*.16,-.5,.5)+Math.sin(time*.8)*.03,sx=x-.4,y=sy2+(calm?0:Math.sin(time*1.1)*.12);
+ for(let i=Math.max(0,Math.floor((cam.x-34)/DX));i<Math.min(edge,Math.ceil((cam.x+34)/DX));i++){const px=X(i),py=ht(c.sales[i]);if(i>edge-1)continue;it(CYL,px,py-.05,0,.34,.14,.34,C.white,NO,.5);if(i===seen-1)glow(px,py+.1,0,.9,C.aqua,.8)}
+ const P=sub(sx,y,0,tilt),nose=P(2.1,-.05,0),show=pilot?[]:at===1?[]:beams;
+ show.forEach((b,i)=>{const bx=X(seen+i),by=topOf(b.p),lit=i===0;if(b.r){const a=Math.max(topOf(b.r[0]),0),z=topOf(b.r[1]);glassy.push([bx,a,0,.95-i*.1,Math.max(z-a,.1),[...(lit?C.yellow:C.aqua),.2]])}ring(bx,by,.62,lit?C.yellow:C.aqua);glow(bx,by,0,1.1,lit?C.yellow:C.aqua,.5);beam([bx,-.4,0],[bx,by-.62,0],.035,C.glass,NO,CYL)});
+ if(at===1&&game.i<8){const bx=X(game.said?seen-1:seen);ring(bx,topOf(game.guess),.75,C.coral,.14);if(!game.said)beam([bx,-.4,0],[bx,Math.max(topOf(game.guess)-.75,0),0],.035,C.glass,NO,CYL);else ring(bx,topOf(note.p),.55,C.yellow)}
+ if(at===0&&note){ring(X(seen-1),topOf(note.p),.7,C.coral,.12)}
+ if(!calm&&!(at===1&&game.said)){for(let k=0;k<3;k++){const u=(time*.42+k/3)%1,d=u*9.5,w=.35+u*2.6;for(let j=-5;j<=5;j++){const a=j/5*.62;glow(nose[0]+Math.cos(a)*d,nose[1]+Math.sin(a)*d*.75-u*.6,Math.sin(j*2.1)*w*.25,.16+u*.1,C.aqua,1.5*(1-u))}}}}
+/* ---------- crates ---------- */
+const PX=i=>(i-2.5)*3.55;
+function wreck(){CO.forEach((c,i)=>{const x=STOCKX+PX(i),n=Math.round(c.now/2),lean=(i===pile?aimDays:c.lean)/2,s=.74;it(BOX,x,-.05,0,2.5,.22,2.5,C.dark,SHINE);for(let k=0;k<n;k++){const l=Math.floor(k/4),q=k%4,ex=(rnd(k*3+i)-.5)*.05,up=k>=lean;put(BOX,[x+(q%2?.41:-.41)+ex,.17+l*(s+.02)*.82,(q>1?.41:-.41)+ex],[s,0,rnd(k+i*9)*.07],[0,s*.8,0],[-rnd(k+i*9)*.07,0,s],up?C.coral:rgb("#e0a94e"),[-2,k,0,0],up?.12:0)}
+  const y=.17+lean/4*(s+.02)*.82;glassy.push([x,y-.03,0,2.7,.07,[...C.aqua,.55]]);if(i===pile){glow(x,.4,1.8,2.2,C.yellow,.5);ring2(x,.12,0,1.75,C.yellow)}});
+ sub(STOCKX+PX(pile)+(small()?0:-.2),lim(CO[pile].now/2/4*.62+2.6,3,10.5)+(calm?0:Math.sin(time)*.12),-.2,0)}
+function ring2(x,y,z,r,c){for(let i=0;i<24;i++){const a=i/24*6.2832,b=(i+1.05)/24*6.2832;beam([x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],.1,c,SHINE,CYL)}}
+/* ---------- bubble tubes ---------- */
+const HI=6.2;function tubes(){const g=groups(),w=17/g.length;g.forEach(([,v,m],i)=>{const x=RESX+(i-(g.length-1)/2)*w;it(BOX,x,-.1,0,Math.min(w*.82,2.6),.45,1.9,C.dark,SHINE);v.forEach((q,j)=>{const px=x+(j?.56:-.56),f=fill[i]?.[j]??0,hh=Math.max(f/m*HI,.02),c=j?C.coral:C.aqua;it(CYL,px,.35,0,.8,hh,.8,c,NO,.55);it(CYL,px,.35+HI,0,.98,.12,.98,C.steel,SHINE);glassy.push([px,.35,0,.95,HI,[...C.glass,.08]]);glow(px,.35+hh,0,1,c,.5);if(!calm)for(let k=0;k<5;k++){const u=(time*.4+k/5+i*.13+j*.4)%1;glow(px+Math.sin(k*4+time*2)*.22,.4+hh+u*(HI-hh),.1,.09,C.glass,1.4*(1-u*.5))}})});
+ if(view==="range"){beam([RESX-9,.35+.8*HI,.75],[RESX+9,.35+.8*HI,.75],.07,C.yellow,SHINE,CYL)}}
+function tags(){const t=[],c=cur();if(at<2){for(let i=0;i<Math.min(seen,Math.floor(edge+.01));i++){const px=X(i);if(Math.abs(px-cam.x)>19)continue;if(i===seen-1)t.push([`${named(c.full[i])}\n${bn(c.sales[i])}`,[px,ht(c.sales[i])-1.05,1.6],"b w"]);else if((seen-1-i)%4===0)t.push([`${named(c.full[i])}  ${bn(c.sales[i])}`,[px,ht(c.sales[i])-1.1,1.5],"o"])}
+  if(at===0)beams.forEach((b,i)=>t.push([`${named(c.full[seen-1],i+1)}\n${bn(b.p)}`,[X(seen+i),topOf(b.p)+(i%2?1.35:1.3),0],i?"w":"y w"]));if(at===1&&game.i<8){const bx=X(game.said?seen-1:seen);if(!game.said)t.push([`You ${bn(game.guess)}`,[bx+.2,topOf(game.guess)+1.25,0],"r"]);else{const a=topOf(game.guess),b=topOf(note.p),m=(a+b)/2,g=Math.max(Math.abs(a-b)/2,.45),s=a>=b?1:-1;t.push([`You ${bn(game.guess)}`,[bx+3,m+s*g,0],"r"],[`Sonar ${bn(note.p)}`,[bx+3,m-s*g,0],"y"])}}}
+ if(at===2)CO.forEach((o,i)=>t.push([`${o.name}\n${o.now.toFixed(0)} days`,[STOCKX+PX(i),-.35,2.2],i===pile?"y w":"w"]));
+ if(at===3){const g=groups(),w=17/g.length;g.forEach(([n,v,m],i)=>{const x=RESX+(i-(g.length-1)/2)*w;t.push([small()?n.replace("Super ","Super\n"):n,[x,-.65,1.6],"w s"]);v.forEach((q,j)=>t.push([pct(fill[i]?.[j]??0,view==="method"?1:0),[x+(j?.56:-.56)*(view==="method"?1.25:1),.35+(fill[i]?.[j]??0)/m*HI+.55,.5],j?"r s":"b s"]))});if(view==="range")t.push(["Promised: 80%",[RESX-8,.35+.8*HI+.5,.8],"y"])}
+ const el=$("#tags");while(el.children.length<t.length)el.append(document.createElement("div"));[...el.children].forEach((d,i)=>{const q=t[i]&&proj(t[i][1]);if(!q){d.style.display="none";return}d.style.display="";d.className="tag "+(t[i][2]||"");if(d.textContent!==t[i][0])d.textContent=t[i][0];d.style.transform=`translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;d.style.zIndex=/[by]/.test(t[i][2]||"")?2:1})}
+let DT=.016;function step(dt){DT=dt;time+=dt;burst=Math.max(0,burst-dt*.9);if(edge<seen){edge=calm?seen:Math.min(seen,edge+dt*1.5);dirty=true}if(auto&&at===0&&edge>=seen&&(wait-=dt)<0){wait=.35;if(!forward())auto=false;panel()}
+ if(at===3)groups().forEach(([,v],i)=>{fill[i]=fill[i]||[0,0];v.forEach((q,j)=>fill[i][j]=near(fill[i][j],q,3,dt))});for(const k in cam)cam[k]=near(cam[k],goal[k],2.4,dt)}
+function frame(ts){requestAnimationFrame(frame);const dt=Math.max(0,Math.min(.05,(ts-last)/1000||.016));last=ts;step(dt);times.push(ts);if(times.length>60){const ms=(ts-times[0])/60;times=[];window.ms=ms;if(ms>24&&sc>.55&&!document.hidden)sc*=.85}
+ const dpr=Math.min(devicePixelRatio||1,2)*sc,w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ const asp=w/h,sm=small(),wide=[5.6,5,6,9.6][at],fov=.78,need=sm?wide/(Math.tan(fov/2)*asp)+1:0,r=Math.max(cam.r*Math.max(1,sm?0:1.55/asp),need*cam.r/VIEW[at].r),t=[cam.x,cam.y,cam.z];eye=[t[0]+Math.sin(cam.yaw)*Math.cos(cam.pit)*r,t[1]+Math.sin(cam.pit)*r,t[2]+Math.cos(cam.yaw)*Math.cos(cam.pit)*r];eye[1]=Math.max(eye[1],ground(eye[0],eye[2])+1);
+ terrain();const LM=mul(new Float32Array([1/26,0,0,0,0,1/19,0,0,0,0,-1/60,0,0,0,-1,1]),look([cam.x+14,36,16.8],[cam.x,1.6,0])),pr=persp(fov,asp,.25,220),ox=sm?0:.22,oy=sm?-.42:0;pr[8]=ox;pr[9]=oy;VP=mul(pr,look(eye,t));
+ for(const b of ALL)b.k=0;GLOW.k=0;glassy=[];life();[sea,sea,wreck,tubes][at]();if(burst>0)for(let i=0;i<150;i++){const u=1-burst,a=rnd(i)*2-1,b=rnd(i*3)*2-1;glow(eye[0]+(t[0]-eye[0])*.3+AX[0][0]*a*7+AX[1][0]*(b*5+u*8-3),eye[1]+(t[1]-eye[1])*.3+(b*5+u*9-3),eye[2]+(t[2]-eye[2])*.3+AX[0][2]*a*7,.12+rnd(i*7)*.3,C.glass,1.5*burst)}
+ const solid=ALL.map(b=>b.k);glassy.sort((a,b)=>Math.hypot(b[0]-eye[0],b[2]-eye[2])-Math.hypot(a[0]-eye[0],a[2]-eye[2]));for(const g of glassy)it(CYL,g[0],g[1],g[2],g[3],g[4],g[3],g[5],NO,g[5][3]);
+ for(const b of ALL){gl.bindBuffer(gl.ARRAY_BUFFER,b.i);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.d,0,b.k*20)}
+ const draw=()=>{ALL.forEach((b,i)=>{if(solid[i]){gl.bindVertexArray(b.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,b.n,solid[i])}});drawTerrain()};
+ gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(GS.p);gl.uniformMatrix4fv(GS.u("V"),false,LM);gl.bindFramebuffer(gl.FRAMEBUFFER,smF);gl.viewport(0,0,SM,SM);gl.clear(gl.DEPTH_BUFFER_BIT);draw();gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ gl.viewport(0,0,w,h);gl.clearColor(.05,.3,.36,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.depthMask(false);gl.useProgram(GK.p);const tf=Math.tan(fov/2);["ax","ay","az"].forEach((k,i)=>gl.uniform3f(GK.u(k),...AX[i]));gl.uniform4f(GK.u("f"),tf*asp,tf,ox,oy);gl.uniform1f(GK.u("t"),calm?0:time);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true);
+ gl.useProgram(G.p);gl.uniformMatrix4fv(G.u("V"),false,VP);gl.uniformMatrix4fv(G.u("S"),false,LM);gl.uniform3f(G.u("eye"),...eye);gl.uniform1f(G.u("glass"),0);gl.uniform1f(G.u("t"),calm?0:time);gl.uniform1i(G.u("tx"),0);gl.uniform1i(G.u("sh"),1);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,smT);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);draw();
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+ if(glassy.length){gl.uniform1f(G.u("glass"),1);const a=solid[1]*80;gl.bindVertexArray(CYL.vao);gl.bindBuffer(gl.ARRAY_BUFFER,CYL.i);const set=o=>{let q=o;[3,3,3,3,4,4].forEach((n,j)=>{gl.vertexAttribPointer(2+j,n,gl.FLOAT,false,80,q);q+=n*4})};set(a);gl.drawArraysInstanced(gl.TRIANGLES,0,CYL.n,CYL.k-solid[1]);set(0)}
+ gl.blendFunc(gl.ONE,gl.ONE);gl.bindBuffer(gl.ARRAY_BUFFER,GLOW.i);gl.bufferSubData(gl.ARRAY_BUFFER,0,GLOW.d,0,GLOW.k*8);gl.useProgram(GB.p);gl.uniformMatrix4fv(GB.u("V"),false,VP);["fx","fy"].forEach((k,i)=>gl.uniform3f(GB.u(k),...AX[i]));gl.bindVertexArray(GLOW.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,6,GLOW.k);
+ gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);tags()}
+seen=edge=cur().sales.length;aimDays=Math.round(cur().lean);rescan();sy2=ht(cur().sales.at(-1))+1.75;setRoom(0);requestAnimationFrame(frame);
+window.demo={setRoom,frame,goal,cam,setCompany:i=>{setCompany(i);panel()},choosePile,scan,CO,D,click:a=>$(`[data-a=${a}]`)?.click(),show:v=>$(`[data-v=${v}]`)?.click(),slide:(q,v)=>{const e=$(q);e.value=v;e.oninput()},state:()=>({at,co,seen,edge,game,n:ALL.map(b=>b.k),glow:GLOW.k,sc,ms:window.ms})};
+</script>
+</body>
+</html>
