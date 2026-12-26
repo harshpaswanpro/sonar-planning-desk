@@ -1,5 +1,7 @@
 # Sonar Planning Desk
 
+> **How often should a sales plan be refreshed?** Every quarter. That cut the typical miss from 13% to 6%.
+
 **Refreshing the sales plan every quarter halved the typical miss.** This desk forecasts the next four quarters with an honest range, checks last quarter's forecast, and shows how much cash sits in stock.
 
 **[Dive in](https://harshpaswanpro.github.io/sonar-planning-desk/)**: the seabed is what six companies really sold, the sonar is the forecast. Take the controls and try to beat it.
@@ -87,3 +89,5 @@ Company filings from the US Securities and Exchange Commission, which are public
 | `docs/index.html` | the 3D page, one file, no libraries |
 
 Built with AI assistance. Code is under the MIT licence.
+
+**[See all my projects](https://harshpaswanpro.github.io/)** in one room.
